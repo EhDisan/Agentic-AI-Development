@@ -1,70 +1,58 @@
 import json
 from pathlib import Path
+from google import genai
+from google.genai import types
+
+DATA_FILE = Path(__file__).with_name("products.json")
 
 
 def get_product_price(product_name: str) -> dict:
-    """Look up a product's price and stock status from local products.json."""
-    products_path = Path(__file__).with_name("products.json")
-    with products_path.open("r", encoding="utf-8") as file:
-        products = json.load(file)
+    """Look up a product's price, currency, and stock status from products.json."""
+    with DATA_FILE.open("r", encoding="utf-8") as f:
+        products = json.load(f)
 
+    query = product_name.strip().lower()
     for item in products:
-        if item["name"].lower() == product_name.strip().lower():
+        name = str(item.get("name", "")).lower()
+        if query == name or query in name:
             return {
                 "found": True,
-                "name": item["name"],
-                "price": item["price"],
-                "currency": item["currency"],
-                "in_stock": item["in_stock"],
+                "name": item.get("name"),
+                "price": item.get("price"),
+                "currency": item.get("currency", "USD"),
+                "in_stock": item.get("in_stock"),
             }
 
-    return {"found": False, "name": product_name, "error": "Product not found"}
+    return {
+        "found": False,
+        "product_name": product_name,
+        "message": "Product not found in local catalog.",
+    }
 
 
-def decide_tool_call(user_prompt: str) -> dict | None:
-    """Simulate the model deciding whether to call get_product_price."""
-    catalog = ["Wireless Mouse", "Mechanical Keyboard", "USB-C Hub", "Noise Cancelling Headphones"]
-    prompt_lower = user_prompt.lower()
+def run_agent(prompt: str) -> str:
+    client = genai.Client()
 
-    for product in catalog:
-        if product.lower() in prompt_lower:
-            return {
-                "tool_name": "get_product_price",
-                "arguments": {"product_name": product},
-            }
-    return None
+    print(f"[Step 1 - User Prompt]: {prompt}")
 
-
-def format_final_response(user_prompt: str, tool_result: dict) -> str:
-    """Generate the final user-facing answer after receiving tool output."""
-    if not tool_result.get("found"):
-        return f"Sorry, I couldn't find '{tool_result['name']}' in the local product catalog."
-
-    availability = "in stock" if tool_result["in_stock"] else "currently out of stock"
-    return (
-        f"The price of {tool_result['name']} is "
-        f"{tool_result['currency']} {tool_result['price']:.2f}, and it is {availability}."
+    response = client.models.generate_content(
+        model="gemini-2.5-flash",
+        contents=prompt,
+        config=types.GenerateContentConfig(
+            tools=[get_product_price],
+            system_instruction=(
+                "You are a helpful product assistant. Always use the get_product_price "
+                "tool to check prices and stock availability from the local catalog "
+                "before answering. Never guess prices."
+            ),
+        ),
     )
 
-
-def run_tool_use_agent(user_prompt: str) -> str:
-    """Execute the full tool-use loop step by step."""
-    print(f"[Step 1 - User Prompt] {user_prompt}")
-
-    tool_call = decide_tool_call(user_prompt)
-    if not tool_call:
-        return "No tool needed. How can I help you with our products?"
-
-    print(f"[Step 2 - Model Tool Call] Calling '{tool_call['tool_name']}' with {tool_call['arguments']}")
-    tool_output = get_product_price(**tool_call["arguments"])
-
-    print(f"[Step 3 - Tool Execution Result] {tool_output}")
-    final_answer = format_final_response(user_prompt, tool_output)
-
-    print(f"[Step 4 - Final Model Response] {final_answer}\n")
-    return final_answer
+    print("[Step 2 & 3 - Tool Selection & Local Execution]: Handled via get_product_price")
+    print(f"[Step 4 - Final Response]: {response.text}")
+    return response.text
 
 
 if __name__ == "__main__":
-    run_tool_use_agent("How much does a Mechanical Keyboard cost?")
-    run_tool_use_agent("Is the USB-C Hub available and what is its price?")
+    run_agent("How much does a Mechanical Keyboard cost and is it in stock?")
+    run_agent("Is the USB-C Hub available and what is its price?")
