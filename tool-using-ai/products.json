@@ -1,0 +1,26 @@
+[
+  {
+    "name": "Wireless Mouse",
+    "price": 25.00,
+    "currency": "USD",
+    "in_stock": true
+  },
+  {
+    "name": "Mechanical Keyboard",
+    "price": 79.99,
+    "currency": "USD",
+    "in_stock": true
+  },
+  {
+    "name": "USB-C Hub",
+    "price": 34.50,
+    "currency": "USD",
+    "in_stock": false
+  },
+  {
+    "name": "Noise Cancelling Headphones",
+    "price": 149.00,
+    "currency": "USD",
+    "in_stock": true
+  }
+]
